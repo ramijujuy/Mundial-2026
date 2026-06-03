@@ -167,20 +167,35 @@ export default function PlayerDashboard() {
 
   // Save prediction draft (partial allowed)
   const handleSaveDraft = async () => {
-    setActionLoading(true);
-    try {
-      const matchesToSubmit = Object.keys(localPredictions).map((matchId) => ({
-        matchId,
-        selection: localPredictions[matchId],
-      }));
+    const matchesToSubmit = Object.keys(localPredictions).map((matchId) => ({
+      matchId,
+      selection: localPredictions[matchId],
+    }));
 
-      const res = await axios.post("/api/pronosticos/submit", {
-        championshipId: selectedCampId,
-        matches: matchesToSubmit,
-        isConfirmed: false,
-      });
+    if (matchesToSubmit.length === 0) {
+      showAlert("error", "No hay selecciones para guardar.");
+      return;
+    }
+
+    setActionLoading(true);
+    // show an info if saving takes more than 2s
+    const slowNotice = setTimeout(() => {
+      showAlert("info", "Guardando... por favor espere");
+    }, 2000);
+
+    try {
+      const res = await axios.post(
+        "/api/pronosticos/submit",
+        {
+          championshipId: selectedCampId,
+          matches: matchesToSubmit,
+          isConfirmed: false,
+        },
+        { timeout: 15000 },
+      );
 
       showAlert("success", res.data.message);
+      // refresh forecast from server to keep canonical state
       fetchPlayerForecast(selectedCampId);
     } catch (err) {
       showAlert(
@@ -188,6 +203,7 @@ export default function PlayerDashboard() {
         err.response?.data?.message || "Error al guardar el borrador.",
       );
     } finally {
+      clearTimeout(slowNotice);
       setActionLoading(false);
     }
   };
@@ -195,18 +211,32 @@ export default function PlayerDashboard() {
   // Submit and lock predictions permanently
   const handleConfirmForecast = async () => {
     setShowConfirmModal(false);
-    setActionLoading(true);
-    try {
-      const matchesToSubmit = Object.keys(localPredictions).map((matchId) => ({
-        matchId,
-        selection: localPredictions[matchId],
-      }));
 
-      const res = await axios.post("/api/pronosticos/submit", {
-        championshipId: selectedCampId,
-        matches: matchesToSubmit,
-        isConfirmed: true,
-      });
+    const matchesToSubmit = Object.keys(localPredictions).map((matchId) => ({
+      matchId,
+      selection: localPredictions[matchId],
+    }));
+
+    if (matchesToSubmit.length === 0) {
+      showAlert("error", "No hay selecciones para confirmar.");
+      return;
+    }
+
+    setActionLoading(true);
+    const slowNotice = setTimeout(() => {
+      showAlert("info", "Confirmando... por favor espere");
+    }, 2000);
+
+    try {
+      const res = await axios.post(
+        "/api/pronosticos/submit",
+        {
+          championshipId: selectedCampId,
+          matches: matchesToSubmit,
+          isConfirmed: true,
+        },
+        { timeout: 20000 },
+      );
 
       showAlert("success", res.data.message);
       fetchPlayerForecast(selectedCampId);
@@ -216,6 +246,7 @@ export default function PlayerDashboard() {
         err.response?.data?.message || "Error al confirmar el pronóstico.",
       );
     } finally {
+      clearTimeout(slowNotice);
       setActionLoading(false);
     }
   };
@@ -997,6 +1028,37 @@ export default function PlayerDashboard() {
       )}
 
       {/* Confirmation warning modal for lock */}
+      {actionLoading && (
+        <div
+          style={{
+            position: "fixed",
+            left: 0,
+            top: 0,
+            width: "100vw",
+            height: "100vh",
+            background: "rgba(0,0,0,0.35)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 120,
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              gap: "12px",
+              color: "var(--text-primary)",
+            }}
+          >
+            <span className="spinner" style={{ width: 40, height: 40 }}></span>
+            <div style={{ fontSize: "1rem", fontWeight: 700 }}>
+              Procesando...
+            </div>
+          </div>
+        </div>
+      )}
       {showConfirmModal && (
         <div
           style={{
